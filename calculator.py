@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import Optional
 
 
 @dataclass(frozen=True)
@@ -22,7 +23,7 @@ class DualCompoundResult:
     final_a: float
     final_b: float
     gap_at_horizon: float
-    gap_at_10: float | None
+    gap_at_10: Optional[float]
     total_principal: float
     profit_a: float
     profit_b: float

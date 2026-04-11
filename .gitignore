@@ -1,3 +1,5 @@
 /test.py
 /test1.py
 /tunnel.py
+__pycache__/
+*.pyc

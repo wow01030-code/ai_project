@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Optional, Tuple
+
 import pandas as pd
 import yfinance as yf
 
@@ -21,7 +23,7 @@ def _candidate_symbols(symbol: str) -> list[str]:
     return [s]
 
 
-def _fetch_history(sym: str) -> pd.DataFrame | None:
+def _fetch_history(sym: str) -> Optional[pd.DataFrame]:
     try:
         ticker = yf.Ticker(sym)
         df = ticker.history(period="10y", auto_adjust=False, interval="1d")
@@ -30,7 +32,7 @@ def _fetch_history(sym: str) -> pd.DataFrame | None:
     return df if isinstance(df, pd.DataFrame) else None
 
 
-def _price_series_for_cagr(df: pd.DataFrame | None) -> pd.Series | None:
+def _price_series_for_cagr(df: Optional[pd.DataFrame]) -> Optional[pd.Series]:
     """優先 Adj Close（含息還原）；若缺值過多則用 Close，僅影響序列長度與穩定性。"""
     if df is None or df.empty:
         return None
@@ -43,7 +45,7 @@ def _price_series_for_cagr(df: pd.DataFrame | None) -> pd.Series | None:
     return None
 
 
-def _compute_cagr_from_price_series(adj: pd.Series) -> float | None:
+def _compute_cagr_from_price_series(adj: pd.Series) -> Optional[float]:
     start_px = float(adj.iloc[0])
     end_px = float(adj.iloc[-1])
     if start_px <= 0 or end_px <= 0:
@@ -55,7 +57,9 @@ def _compute_cagr_from_price_series(adj: pd.Series) -> float | None:
     return (end_px / start_px) ** (1 / span_years) - 1
 
 
-def get_stock_annual_return_info(symbol: str) -> tuple[float | None, str | None]:
+def get_stock_annual_return_info(
+    symbol: str,
+) -> Tuple[Optional[float], Optional[str]]:
     """
     與 get_stock_annual_return 相同邏輯，另回傳實際解析到的 Yahoo 代號（供圖例顯示）。
     回傳 (年化報酬小數，如 0.08，或 None；解析代號或 None)。
@@ -80,7 +84,7 @@ def cagr_decimal_to_percent(cagr_decimal: float, ndigits: int = 2) -> float:
     return round(float(cagr_decimal) * 100, ndigits)
 
 
-def get_stock_annual_return(symbol: str) -> float | None:
+def get_stock_annual_return(symbol: str) -> Optional[float]:
     """
     抓取過去約 10 年歷史資料，以還原後收盤（或收盤）計算至最新交易日的 CAGR。
 

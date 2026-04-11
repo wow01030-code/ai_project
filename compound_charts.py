@@ -1,3 +1,5 @@
+from typing import Optional
+
 import pandas as pd
 import plotly.express as px
 import plotly.graph_objects as go
@@ -26,7 +28,7 @@ def make_dual_compound_chart(
     df: pd.DataFrame,
     label_a: str,
     label_b: str,
-    gap_at_10: float | None,
+    gap_at_10: Optional[float],
     horizon_years: int,
     gap_at_horizon: float,
 ) -> go.Figure:
