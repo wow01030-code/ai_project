@@ -164,12 +164,3 @@ if st.button("計算"):
 
         fig = make_compound_growth_chart(df)
         st.plotly_chart(fig, use_container_width=True)
-
-st.markdown("""
----
-#### 如何啟動此 Streamlit 應用程式：
-1. 確認已安裝 Streamlit：  
-   `pip install streamlit`
-2. 在終端機執行以下命令啟動本應用程式：  
-   `streamlit run finance.py`
-""")
