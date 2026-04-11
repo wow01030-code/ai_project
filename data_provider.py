@@ -75,6 +75,11 @@ def get_stock_annual_return_info(symbol: str) -> tuple[float | None, str | None]
     return None, None
 
 
+def cagr_decimal_to_percent(cagr_decimal: float, ndigits: int = 2) -> float:
+    """將 CAGR 小數轉成介面用的百分比數值（例如 0.08 → 8.0）。"""
+    return round(float(cagr_decimal) * 100, ndigits)
+
+
 def get_stock_annual_return(symbol: str) -> float | None:
     """
     抓取過去約 10 年歷史資料，以還原後收盤（或收盤）計算至最新交易日的 CAGR。

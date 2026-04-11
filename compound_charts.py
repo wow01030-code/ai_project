@@ -3,6 +3,20 @@ import plotly.express as px
 import plotly.graph_objects as go
 
 
+def single_compound_dataframe(
+    year_list: list[int], amount_list: list[float]
+) -> pd.DataFrame:
+    """單一標的複利折線圖用欄位：年份、總金額。"""
+    return pd.DataFrame({"年份": year_list, "總金額": amount_list})
+
+
+def dual_compound_dataframe(
+    year_list: list[int], amount_a: list[float], amount_b: list[float]
+) -> pd.DataFrame:
+    """雙股對照圖用欄位：年份、金額A、金額B。"""
+    return pd.DataFrame({"年份": year_list, "金額A": amount_a, "金額B": amount_b})
+
+
 def make_compound_growth_chart(df: pd.DataFrame):
     """根據複利模擬的 DataFrame（欄位：年份、總金額）產生折線圖。"""
     return px.line(df, x="年份", y="總金額", markers=True, title="每年總金額變化")
