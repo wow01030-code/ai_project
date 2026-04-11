@@ -123,11 +123,14 @@ def make_dual_baseline_stress_chart(
         )
     )
     cy = "、".join(str(y) for y in crash_years)
+    if crash_years:
+        sub = (
+            f"大跌約 {abs(crash_pct):.0f}% 於第 {cy} 年（共 {len(crash_years)} 次）"
+        )
+    else:
+        sub = "本次年限內無大跌年（未滿 4 年）"
     fig.update_layout(
-        title=(
-            f"雙股對照：基準 vs 壓力測試<br>"
-            f"<sup>大跌 {crash_pct:.0f}% 於第 {cy} 年（共 {len(crash_years)} 次）</sup>"
-        ),
+        title=f"雙股對照：基準 vs 壓力測試<br><sup>{sub}</sup>",
         xaxis_title="年份",
         yaxis_title="總金額（元）",
         legend_title="標的 / 情境",

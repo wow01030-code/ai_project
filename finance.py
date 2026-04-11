@@ -1,5 +1,3 @@
-import random
-
 import streamlit as st
 
 from calculator import (
@@ -8,6 +6,7 @@ from calculator import (
     run_dual_stress_comparison,
     run_single_compound,
     run_single_stress_comparison,
+    stress_drop_pct_to_crash_pct,
 )
 from compound_charts import (
     dual_compound_dataframe,
@@ -32,10 +31,10 @@ ui.render_sidebar()
     rate,
     years,
     stress_mode,
+    stress_drop_pct,
 ) = ui.render_main_inputs()
 
 if ui.calculation_triggered():
-    rng = random.Random()
     if dual_mode:
         ra = st.session_state.compare_rate_a_pct
         rb = st.session_state.compare_rate_b_pct
@@ -46,8 +45,14 @@ if ui.calculation_triggered():
         else:
             chart_label_a, chart_label_b = dual_chart_labels(la, ra, lb, rb)
             if stress_mode:
+                crash_pct = stress_drop_pct_to_crash_pct(stress_drop_pct)
                 d, paths = run_dual_stress_comparison(
-                    initial_principal, annual_contribution, ra, rb, years, rng
+                    initial_principal,
+                    annual_contribution,
+                    ra,
+                    rb,
+                    years,
+                    crash_pct,
                 )
                 ui.show_dual_stress_comparison(
                     d, paths, la, lb, ra, rb, years
@@ -86,10 +91,17 @@ if ui.calculation_triggered():
             ui.show_plotly_chart(fig)
     else:
         if stress_mode:
+            crash_pct = stress_drop_pct_to_crash_pct(stress_drop_pct)
             baseline, stress, crash_years = run_single_stress_comparison(
-                initial_principal, annual_contribution, rate, years, rng
+                initial_principal,
+                annual_contribution,
+                rate,
+                years,
+                crash_pct,
             )
-            ui.show_single_stress_comparison(baseline, stress, rate, crash_years)
+            ui.show_single_stress_comparison(
+                baseline, stress, rate, crash_years, crash_pct
+            )
             df_st = single_stress_compare_dataframe(
                 baseline.year_list, baseline.amount_list, stress.amount_list
             )

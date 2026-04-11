@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import random
 from dataclasses import dataclass
 from typing import Optional
 
@@ -46,8 +45,12 @@ class DualStressPaths:
     profit_b_stress: float
 
 
-# 壓力測試預設：大跌幅度（%），例如 -20 表示該年結束時資產再乘以 0.8
+# 壓力測試：大跌以「負的百分比」傳入 compound，例如 -20 表示該年結束再乘以 0.8
 DEFAULT_STRESS_CRASH_PCT = -20.0
+# 可選跌幅檔位（正數，供介面顯示）；實際計算請用負值，如 -drop_pct
+STRESS_DROP_LEVELS_PCT: tuple[int, ...] = (5, 10, 20)
+# 固定節奏：漲 3 年、跌 1 年 → 第 4、8、12… 年為大跌年
+STRESS_CRASH_CYCLE = 4
 
 
 def total_invested_principal(
@@ -79,22 +82,20 @@ def compound_growth_series(
     return final_amount, year_list, amount_list
 
 
-def pick_stress_crash_years(num_years: int, rng: random.Random) -> frozenset[int]:
+def quadrennial_stress_crash_years(num_years: int) -> frozenset[int]:
     """
-    自第 1～n 年中隨機挑出 2 或 3 個不同年份作為大跌年（n 不足時自動調整）。
-    第 0 年僅有起始本金，不列入大跌。
+    漲 3 年、跌 1 年：第 4、8、12… 年（4 的倍數）在該年複利與加碼後套用大跌。
+    投資年限小於 4 時不發生大跌。
     """
     n = int(num_years)
-    if n <= 0:
+    if n < STRESS_CRASH_CYCLE:
         return frozenset()
-    if n == 1:
-        return frozenset({1})
-    if n == 2:
-        return frozenset({1, 2})
-    k = rng.randint(2, 3)
-    k = min(k, n)
-    picked = rng.sample(range(1, n + 1), k)
-    return frozenset(picked)
+    return frozenset(range(STRESS_CRASH_CYCLE, n + 1, STRESS_CRASH_CYCLE))
+
+
+def stress_drop_pct_to_crash_pct(drop_pct: float) -> float:
+    """介面選正數跌幅（如 10）→ 計算用負數（-10）。"""
+    return -abs(float(drop_pct))
 
 
 def compound_growth_series_with_crashes(
@@ -148,17 +149,17 @@ def run_single_stress_comparison(
     annual_contribution: float,
     rate_percent: float,
     years: int,
-    rng: random.Random,
     crash_pct: float = DEFAULT_STRESS_CRASH_PCT,
 ) -> tuple[SingleCompoundResult, SingleCompoundResult, tuple[int, ...]]:
     """
     回傳 (基準結果, 壓力測試結果, 大跌發生年份由小到大)。
+    大跌年：固定為第 4、8、12… 年。
     """
     n = int(years)
     baseline = run_single_compound(
         initial_principal, annual_contribution, rate_percent, n
     )
-    crash_years = pick_stress_crash_years(n, rng)
+    crash_years = quadrennial_stress_crash_years(n)
     final_s, year_list, amount_list = compound_growth_series_with_crashes(
         initial_principal,
         annual_contribution,
@@ -228,7 +229,6 @@ def run_dual_stress_comparison(
     rate_a_percent: float,
     rate_b_percent: float,
     years: int,
-    rng: random.Random,
     crash_pct: float = DEFAULT_STRESS_CRASH_PCT,
 ) -> tuple[DualCompoundResult, DualStressPaths]:
     baseline = run_dual_compound_comparison(
@@ -239,7 +239,7 @@ def run_dual_stress_comparison(
         years,
     )
     n = int(years)
-    crash_years = pick_stress_crash_years(n, rng)
+    crash_years = quadrennial_stress_crash_years(n)
     cy = set(crash_years)
     _, _, sa = compound_growth_series_with_crashes(
         initial_principal,

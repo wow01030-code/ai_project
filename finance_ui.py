@@ -9,6 +9,7 @@ from calculator import (
     DEFAULT_STRESS_CRASH_PCT,
     DualCompoundResult,
     DualStressPaths,
+    STRESS_DROP_LEVELS_PCT,
     SingleCompoundResult,
 )
 from data_provider import (
@@ -46,12 +47,12 @@ CHECK_DUAL_MODE = "雙股對照（使用側欄「抓取兩支」之年化報酬�
 LABEL_RATE = "請輸入預期年化報酬率（%）："
 CAPTION_DUAL_MAIN = "對照模式下，報酬率以上方側欄兩支股票為準。"
 LABEL_YEARS = "請輸入投資年限（年）："
-CHECK_STRESS_TEST = (
-    "壓力測試（隨機 2～3 年在該年複利與加碼後，再套用約 -20% 大跌；與基準對照）"
-)
+CHECK_STRESS_TEST = "壓力測試（漲 3 年跌 1 年：第 4、8、12… 年大跌；與基準對照）"
 CAPTION_STRESS_TEST = (
-    "每次按「計算」會重新隨機選定大跌年份。雙股對照時兩標的共用同一組大跌年份，較接近「系統性風險」假設。"
+    "大跌固定發生在第 4、8、12… 年（該年先複利與加碼，再依您選的跌幅扣減）。"
+    "雙股對照時兩標的共用同一組大跌年份。"
 )
+LABEL_STRESS_DROP = "壓力測試大跌幅度"
 BTN_CALCULATE = "計算"
 
 ERR_DUAL_NOT_READY = (
@@ -75,8 +76,11 @@ LINE_PROFIT = "總報酬：**{profit:,.2f}** 元"
 
 TITLE_SETTLEMENT_STRESS = "壓力測試情境（含大跌）"
 STRESS_SCENARIO_INFO = (
-    "本次模擬在第 **{years_str}** 年共 **{n}** 次大跌（每次約 **{pct:.0f}%**）。"
-    "下方為基準與壓力情境對照。"
+    "壓力情境為「漲 3 年、跌 1 年」：**第 4、8、12… 年**在複利與加碼後各發生一次約 **{pct:.0f}%** 大跌；"
+    "本次區間內共 **{n}** 次（第 **{years_str}** 年）。下方為基準與壓力對照。"
+)
+STRESS_SCENARIO_NO_CRASH = (
+    "投資年限未滿 4 年，本次不觸發大跌年，壓力路徑與基準相同。"
 )
 STRESS_SHRINK_SINGLE = (
     "相較**基準**期末 **{base:,.2f}** 元，**壓力情境**期末 **{stress:,.2f}** 元，"
@@ -168,7 +172,7 @@ def render_sidebar() -> None:
             )
 
 
-def render_main_inputs() -> tuple[float, float, bool, float, int]:
+def render_main_inputs() -> tuple[float, float, bool, float, int, bool, int]:
     initial_principal = st.number_input(
         LABEL_INITIAL, min_value=0.0, step=1000.0, format="%.2f"
     )
@@ -189,7 +193,25 @@ def render_main_inputs() -> tuple[float, float, bool, float, int]:
     stress_mode = st.checkbox(CHECK_STRESS_TEST, value=False)
     if stress_mode:
         st.caption(CAPTION_STRESS_TEST)
-    return initial_principal, annual_contribution, dual_mode, rate, int(years), stress_mode
+        stress_drop_pct = st.radio(
+            LABEL_STRESS_DROP,
+            options=list(STRESS_DROP_LEVELS_PCT),
+            format_func=lambda x: f"{x}%",
+            horizontal=True,
+            index=2,
+            key="stress_drop_choice",
+        )
+    else:
+        stress_drop_pct = STRESS_DROP_LEVELS_PCT[-1]
+    return (
+        initial_principal,
+        annual_contribution,
+        dual_mode,
+        rate,
+        int(years),
+        stress_mode,
+        int(stress_drop_pct),
+    )
 
 
 def calculation_triggered() -> bool:
@@ -248,6 +270,9 @@ def _stress_years_str(crash_years: tuple[int, ...]) -> str:
 def show_stress_scenario_banner(
     crash_years: tuple[int, ...], crash_pct: float = DEFAULT_STRESS_CRASH_PCT
 ) -> None:
+    if len(crash_years) == 0:
+        st.info(STRESS_SCENARIO_NO_CRASH)
+        return
     st.info(
         STRESS_SCENARIO_INFO.format(
             years_str=_stress_years_str(crash_years),
