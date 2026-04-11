@@ -43,6 +43,38 @@ def _price_series_for_cagr(df: pd.DataFrame | None) -> pd.Series | None:
     return None
 
 
+def _compute_cagr_from_price_series(adj: pd.Series) -> float | None:
+    start_px = float(adj.iloc[0])
+    end_px = float(adj.iloc[-1])
+    if start_px <= 0 or end_px <= 0:
+        return None
+    start_t, end_t = adj.index[0], adj.index[-1]
+    span_years = (end_t - start_t).days / 365.25
+    if span_years <= 0:
+        return None
+    return (end_px / start_px) ** (1 / span_years) - 1
+
+
+def get_stock_annual_return_info(symbol: str) -> tuple[float | None, str | None]:
+    """
+    與 get_stock_annual_return 相同邏輯，另回傳實際解析到的 Yahoo 代號（供圖例顯示）。
+    回傳 (年化報酬小數，如 0.08，或 None；解析代號或 None)。
+    """
+    candidates = _candidate_symbols(symbol)
+    if not candidates:
+        return None, None
+
+    for sym in candidates:
+        df = _fetch_history(sym)
+        adj = _price_series_for_cagr(df)
+        if adj is None:
+            continue
+        cagr = _compute_cagr_from_price_series(adj)
+        if cagr is not None:
+            return cagr, sym
+    return None, None
+
+
 def get_stock_annual_return(symbol: str) -> float | None:
     """
     抓取過去約 10 年歷史資料，以還原後收盤（或收盤）計算至最新交易日的 CAGR。
@@ -50,28 +82,5 @@ def get_stock_annual_return(symbol: str) -> float | None:
     台股在 Yahoo 上為 TWD 計價；起訖同一幣別時，CAGR 為幾何報酬率（百分比），
     與本機輸入之本金幣別無關。若代號無效、無資料或無法計算，回傳 None。
     """
-    candidates = _candidate_symbols(symbol)
-    if not candidates:
-        return None
-
-    adj: pd.Series | None = None
-    for sym in candidates:
-        df = _fetch_history(sym)
-        adj = _price_series_for_cagr(df)
-        if adj is not None:
-            break
-
-    if adj is None:
-        return None
-
-    start_px = float(adj.iloc[0])
-    end_px = float(adj.iloc[-1])
-    if start_px <= 0 or end_px <= 0:
-        return None
-
-    start_t, end_t = adj.index[0], adj.index[-1]
-    years = (end_t - start_t).days / 365.25
-    if years <= 0:
-        return None
-
-    return (end_px / start_px) ** (1 / years) - 1
+    cagr, _ = get_stock_annual_return_info(symbol)
+    return cagr
