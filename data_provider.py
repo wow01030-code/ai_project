@@ -1,0 +1,77 @@
+"""以 yfinance 取得股價並計算年化報酬（CAGR）。"""
+
+from __future__ import annotations
+
+import pandas as pd
+import yfinance as yf
+
+
+def _candidate_symbols(symbol: str) -> list[str]:
+    """
+    回傳依序嘗試的 Yahoo Finance 代號。
+    純四位數字視為台股常見格式，依序嘗試 .TW（上市）、.TWO（上櫃）。
+    """
+    s = str(symbol).strip().upper()
+    if not s:
+        return []
+    if "." in s:
+        return [s]
+    if s.isdigit() and len(s) == 4:
+        return [f"{s}.TW", f"{s}.TWO"]
+    return [s]
+
+
+def _fetch_history(sym: str) -> pd.DataFrame | None:
+    try:
+        ticker = yf.Ticker(sym)
+        df = ticker.history(period="10y", auto_adjust=False, interval="1d")
+    except Exception:
+        return None
+    return df if isinstance(df, pd.DataFrame) else None
+
+
+def _price_series_for_cagr(df: pd.DataFrame | None) -> pd.Series | None:
+    """優先 Adj Close（含息還原）；若缺值過多則用 Close，僅影響序列長度與穩定性。"""
+    if df is None or df.empty:
+        return None
+    for col in ("Adj Close", "Close"):
+        if col not in df.columns:
+            continue
+        s = df[col].dropna()
+        if len(s) >= 2:
+            return s
+    return None
+
+
+def get_stock_annual_return(symbol: str) -> float | None:
+    """
+    抓取過去約 10 年歷史資料，以還原後收盤（或收盤）計算至最新交易日的 CAGR。
+
+    台股在 Yahoo 上為 TWD 計價；起訖同一幣別時，CAGR 為幾何報酬率（百分比），
+    與本機輸入之本金幣別無關。若代號無效、無資料或無法計算，回傳 None。
+    """
+    candidates = _candidate_symbols(symbol)
+    if not candidates:
+        return None
+
+    adj: pd.Series | None = None
+    for sym in candidates:
+        df = _fetch_history(sym)
+        adj = _price_series_for_cagr(df)
+        if adj is not None:
+            break
+
+    if adj is None:
+        return None
+
+    start_px = float(adj.iloc[0])
+    end_px = float(adj.iloc[-1])
+    if start_px <= 0 or end_px <= 0:
+        return None
+
+    start_t, end_t = adj.index[0], adj.index[-1]
+    years = (end_t - start_t).days / 365.25
+    if years <= 0:
+        return None
+
+    return (end_px / start_px) ** (1 / years) - 1
