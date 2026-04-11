@@ -1,5 +1,7 @@
 import random
 
+import streamlit as st
+
 from calculator import (
     dual_chart_labels,
     run_dual_compound_comparison,
