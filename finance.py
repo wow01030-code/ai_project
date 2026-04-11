@@ -99,8 +99,22 @@ if st.button("計算"):
                 gap_10 = amt_b[10] - amt_a[10]
             label_a = f"{la}（{ra:.2f}%）"
             label_b = f"{lb}（{rb:.2f}%）"
+            total_principal = initial_principal + annual_contribution * ny
+            profit_a = final_a - total_principal
+            profit_b = final_b - total_principal
             st.success(
-                f"**{la}** 期末：**{final_a:,.2f}** 元；**{lb}** 期末：**{final_b:,.2f}** 元。"
+                f"**{la}**\n\n"
+                f"- 結算總金額：**{final_a:,.2f}** 元\n"
+                f"- 年化報酬率：**{ra:.2f}%**\n"
+                f"- 總投入本金：**{total_principal:,.2f}** 元\n"
+                f"- 總報酬：**{profit_a:,.2f}** 元"
+            )
+            st.success(
+                f"**{lb}**\n\n"
+                f"- 結算總金額：**{final_b:,.2f}** 元\n"
+                f"- 年化報酬率：**{rb:.2f}%**\n"
+                f"- 總投入本金：**{total_principal:,.2f}** 元\n"
+                f"- 總報酬：**{profit_b:,.2f}** 元"
             )
             if gap_10 is not None:
                 st.info(
@@ -132,7 +146,15 @@ if st.button("計算"):
             ny,
         )
 
-        st.success(f"複利後的總金額為：{final_amount:.2f} 元")
+        total_principal = initial_principal + annual_contribution * ny
+        profit = final_amount - total_principal
+        st.success(
+            f"**結算**\n\n"
+            f"- 結算總金額：**{final_amount:,.2f}** 元\n"
+            f"- 年化報酬率：**{rate:.2f}%**\n"
+            f"- 總投入本金：**{total_principal:,.2f}** 元\n"
+            f"- 總報酬：**{profit:,.2f}** 元"
+        )
 
         # 準備 DataFrame 資料
         df = pd.DataFrame({
