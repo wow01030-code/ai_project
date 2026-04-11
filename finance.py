@@ -2,6 +2,8 @@ import streamlit as st
 import pandas as pd
 import plotly.express as px
 
+from calculator import compound_interest_schedule
+
 st.title("複利計算機")
 
 # 起始本金
@@ -12,13 +14,12 @@ rate = st.number_input("請輸入預期年化報酬率（%）：", min_value=0.0
 years = st.number_input("請輸入投資年限（年）：", min_value=1, step=1, format="%d")
 
 if st.button("計算"):
-    final_amount = initial_principal
-    year_list = [0]
-    amount_list = [initial_principal]
-    for i in range(1, int(years) + 1):
-        final_amount = final_amount * (1 + rate / 100) + annual_contribution
-        year_list.append(i)
-        amount_list.append(final_amount)
+    final_amount, year_list, amount_list = compound_interest_schedule(
+        initial_principal,
+        annual_contribution,
+        rate,
+        int(years),
+    )
 
     st.success(f"複利後的總金額為：{final_amount:.2f} 元")
 
