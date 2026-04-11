@@ -2,7 +2,7 @@ import streamlit as st
 import pandas as pd
 
 from calculator import compound_growth_series
-from charts import make_compound_growth_chart, make_dual_compound_chart
+from compound_charts import make_compound_growth_chart, make_dual_compound_chart
 from data_provider import get_stock_annual_return, get_stock_annual_return_info
 
 if "expected_annual_return_pct" not in st.session_state:
