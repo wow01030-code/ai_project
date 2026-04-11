@@ -1,5 +1,9 @@
 /test.py
 /test1.py
 /tunnel.py
+
+# Python bytecode / cache
 __pycache__/
+*.py[cod]
+*$py.class
 *.pyc
