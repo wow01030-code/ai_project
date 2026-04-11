@@ -24,6 +24,118 @@ def make_compound_growth_chart(df: pd.DataFrame):
     return px.line(df, x="年份", y="總金額", markers=True, title="每年總金額變化")
 
 
+def single_stress_compare_dataframe(
+    year_list: list[int], baseline: list[float], stress: list[float]
+) -> pd.DataFrame:
+    return pd.DataFrame(
+        {"年份": year_list, "基準（無大跌）": baseline, "壓力測試": stress}
+    )
+
+
+def make_single_baseline_stress_chart(df: pd.DataFrame) -> go.Figure:
+    """欄位：年份、基準（無大跌）、壓力測試。"""
+    fig = go.Figure()
+    fig.add_trace(
+        go.Scatter(
+            x=df["年份"],
+            y=df["基準（無大跌）"],
+            mode="lines+markers",
+            name="基準（無大跌）",
+        )
+    )
+    fig.add_trace(
+        go.Scatter(
+            x=df["年份"],
+            y=df["壓力測試"],
+            mode="lines+markers",
+            name="壓力測試",
+        )
+    )
+    fig.update_layout(
+        title="每年總金額：基準 vs 壓力測試",
+        xaxis_title="年份",
+        yaxis_title="總金額（元）",
+        legend_title="情境",
+        hovermode="x unified",
+    )
+    return fig
+
+
+def dual_stress_dataframe(
+    year_list: list[int],
+    base_a: list[float],
+    base_b: list[float],
+    stress_a: list[float],
+    stress_b: list[float],
+) -> pd.DataFrame:
+    return pd.DataFrame(
+        {
+            "年份": year_list,
+            "A基準": base_a,
+            "B基準": base_b,
+            "A壓力": stress_a,
+            "B壓力": stress_b,
+        }
+    )
+
+
+def make_dual_baseline_stress_chart(
+    df: pd.DataFrame,
+    label_a: str,
+    label_b: str,
+    crash_years: tuple[int, ...],
+    crash_pct: float,
+) -> go.Figure:
+    """四條線：A/B 基準與同大跌年份下之 A/B 壓力路徑。"""
+    fig = go.Figure()
+    fig.add_trace(
+        go.Scatter(
+            x=df["年份"],
+            y=df["A基準"],
+            mode="lines+markers",
+            name=f"{label_a}（基準）",
+        )
+    )
+    fig.add_trace(
+        go.Scatter(
+            x=df["年份"],
+            y=df["B基準"],
+            mode="lines+markers",
+            name=f"{label_b}（基準）",
+        )
+    )
+    fig.add_trace(
+        go.Scatter(
+            x=df["年份"],
+            y=df["A壓力"],
+            mode="lines+markers",
+            name=f"{label_a}（壓力）",
+            line=dict(dash="dash"),
+        )
+    )
+    fig.add_trace(
+        go.Scatter(
+            x=df["年份"],
+            y=df["B壓力"],
+            mode="lines+markers",
+            name=f"{label_b}（壓力）",
+            line=dict(dash="dash"),
+        )
+    )
+    cy = "、".join(str(y) for y in crash_years)
+    fig.update_layout(
+        title=(
+            f"雙股對照：基準 vs 壓力測試<br>"
+            f"<sup>大跌 {crash_pct:.0f}% 於第 {cy} 年（共 {len(crash_years)} 次）</sup>"
+        ),
+        xaxis_title="年份",
+        yaxis_title="總金額（元）",
+        legend_title="標的 / 情境",
+        hovermode="x unified",
+    )
+    return fig
+
+
 def make_dual_compound_chart(
     df: pd.DataFrame,
     label_a: str,

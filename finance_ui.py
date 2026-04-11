@@ -5,7 +5,12 @@ from __future__ import annotations
 import streamlit as st
 from plotly.graph_objects import Figure
 
-from calculator import DualCompoundResult, SingleCompoundResult
+from calculator import (
+    DEFAULT_STRESS_CRASH_PCT,
+    DualCompoundResult,
+    DualStressPaths,
+    SingleCompoundResult,
+)
 from data_provider import (
     cagr_decimal_to_percent,
     get_stock_annual_return,
@@ -41,6 +46,12 @@ CHECK_DUAL_MODE = "雙股對照（使用側欄「抓取兩支」之年化報酬�
 LABEL_RATE = "請輸入預期年化報酬率（%）："
 CAPTION_DUAL_MAIN = "對照模式下，報酬率以上方側欄兩支股票為準。"
 LABEL_YEARS = "請輸入投資年限（年）："
+CHECK_STRESS_TEST = (
+    "壓力測試（隨機 2～3 年在該年複利與加碼後，再套用約 -20% 大跌；與基準對照）"
+)
+CAPTION_STRESS_TEST = (
+    "每次按「計算」會重新隨機選定大跌年份。雙股對照時兩標的共用同一組大跌年份，較接近「系統性風險」假設。"
+)
 BTN_CALCULATE = "計算"
 
 ERR_DUAL_NOT_READY = (
@@ -61,6 +72,29 @@ LINE_FINAL = "結算總金額：**{amount:,.2f}** 元"
 LINE_RATE = "年化報酬率：**{rate:.2f}%**"
 LINE_PRINCIPAL = "總投入本金：**{principal:,.2f}** 元"
 LINE_PROFIT = "總報酬：**{profit:,.2f}** 元"
+
+TITLE_SETTLEMENT_STRESS = "壓力測試情境（含大跌）"
+STRESS_SCENARIO_INFO = (
+    "本次模擬在第 **{years_str}** 年共 **{n}** 次大跌（每次約 **{pct:.0f}%**）。"
+    "下方為基準與壓力情境對照。"
+)
+STRESS_SHRINK_SINGLE = (
+    "相較**基準**期末 **{base:,.2f}** 元，**壓力情境**期末 **{stress:,.2f}** 元，"
+    "減少 **{diff:,.2f}** 元（約 **{pct:.1f}%**，以基準期末為分母）。"
+)
+STRESS_SHRINK_DUAL = (
+    "**{la}** 期末較基準少 **{da:,.2f}** 元（約 **{pa:.1f}%**）；"
+    "**{lb}** 期末較基準少 **{db:,.2f}** 元（約 **{pb:.1f}%**）。"
+)
+
+STRESS_DUAL_GAP_WITH_10 = (
+    "**壓力情境** — 滿 10 年時資產差距（B − A）：**{gap10:,.2f}** 元；"
+    "第 {ny} 年終差距：**{gap_h:,.2f}** 元。"
+)
+STRESS_DUAL_GAP_NO_10 = (
+    "**壓力情境** — 第 {ny} 年終資產差距（B − A）：**{gap_h:,.2f}** 元。"
+    "（投資年限少於 10 年，故未顯示「滿 10 年」差距。）"
+)
 
 
 def init_session_state() -> None:
@@ -152,7 +186,10 @@ def render_main_inputs() -> tuple[float, float, bool, float, int]:
     if dual_mode:
         st.caption(CAPTION_DUAL_MAIN)
     years = st.number_input(LABEL_YEARS, min_value=1, step=1, format="%d")
-    return initial_principal, annual_contribution, dual_mode, rate, int(years)
+    stress_mode = st.checkbox(CHECK_STRESS_TEST, value=False)
+    if stress_mode:
+        st.caption(CAPTION_STRESS_TEST)
+    return initial_principal, annual_contribution, dual_mode, rate, int(years), stress_mode
 
 
 def calculation_triggered() -> bool:
@@ -201,6 +238,109 @@ def show_dual_settlement(
     )
     _settlement_block(
         label_b, d.final_b, rate_b_pct, d.total_principal, d.profit_b
+    )
+
+
+def _stress_years_str(crash_years: tuple[int, ...]) -> str:
+    return "、".join(str(y) for y in crash_years)
+
+
+def show_stress_scenario_banner(
+    crash_years: tuple[int, ...], crash_pct: float = DEFAULT_STRESS_CRASH_PCT
+) -> None:
+    st.info(
+        STRESS_SCENARIO_INFO.format(
+            years_str=_stress_years_str(crash_years),
+            n=len(crash_years),
+            pct=abs(crash_pct),
+        )
+    )
+
+
+def show_single_stress_comparison(
+    baseline: SingleCompoundResult,
+    stress: SingleCompoundResult,
+    rate_pct: float,
+    crash_years: tuple[int, ...],
+    crash_pct: float = DEFAULT_STRESS_CRASH_PCT,
+) -> None:
+    show_stress_scenario_banner(crash_years, crash_pct)
+    show_single_settlement(baseline, rate_pct)
+    _settlement_block(
+        TITLE_SETTLEMENT_STRESS,
+        stress.final_amount,
+        rate_pct,
+        stress.total_principal,
+        stress.profit,
+    )
+    diff = baseline.final_amount - stress.final_amount
+    pct = (
+        (diff / baseline.final_amount * 100.0)
+        if baseline.final_amount > 0
+        else 0.0
+    )
+    st.warning(
+        STRESS_SHRINK_SINGLE.format(
+            base=baseline.final_amount,
+            stress=stress.final_amount,
+            diff=diff,
+            pct=pct,
+        )
+    )
+
+
+def show_dual_stress_comparison(
+    baseline: DualCompoundResult,
+    paths: DualStressPaths,
+    label_a: str,
+    label_b: str,
+    rate_a_pct: float,
+    rate_b_pct: float,
+    horizon_years: int,
+) -> None:
+    show_stress_scenario_banner(paths.crash_years, paths.crash_pct)
+    show_dual_settlement(baseline, label_a, label_b, rate_a_pct, rate_b_pct)
+    show_dual_gap_info(baseline, horizon_years)
+    _settlement_block(
+        f"{label_a}（{TITLE_SETTLEMENT_STRESS}）",
+        paths.final_a_stress,
+        rate_a_pct,
+        baseline.total_principal,
+        paths.profit_a_stress,
+    )
+    _settlement_block(
+        f"{label_b}（{TITLE_SETTLEMENT_STRESS}）",
+        paths.final_b_stress,
+        rate_b_pct,
+        baseline.total_principal,
+        paths.profit_b_stress,
+    )
+    if paths.gap_at_10 is not None:
+        st.info(
+            STRESS_DUAL_GAP_WITH_10.format(
+                gap10=paths.gap_at_10,
+                ny=horizon_years,
+                gap_h=paths.gap_at_horizon,
+            )
+        )
+    else:
+        st.info(
+            STRESS_DUAL_GAP_NO_10.format(
+                ny=horizon_years, gap_h=paths.gap_at_horizon
+            )
+        )
+    da = baseline.final_a - paths.final_a_stress
+    db = baseline.final_b - paths.final_b_stress
+    pa = (
+        (da / baseline.final_a * 100.0) if baseline.final_a > 0 else 0.0
+    )
+    pb = (
+        (db / baseline.final_b * 100.0) if baseline.final_b > 0 else 0.0
+    )
+    st.warning(
+        STRESS_SHRINK_DUAL.format(
+            la=label_a, lb=label_b, da=da, db=db, pa=pa, pb=pb
+        )
     )
 
 
